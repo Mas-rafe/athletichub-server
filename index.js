@@ -4,6 +4,7 @@ const app = express();
 const port = process.env.PORT || 3000;
 const { MongoClient, ServerApiVersion } = require('mongodb');
 require('dotenv').config();
+const { ObjectId } = require('mongodb');
 
 // Middleware
 app.use(cors());
@@ -35,7 +36,10 @@ async function run() {
                 res.send(events);
             } catch (error) {
                 res.status(500).send({ error: 'Failed to fetch events' });
+
             }
+
+
         });
 
 
@@ -49,6 +53,50 @@ async function run() {
                 res.status(500).send({ error: 'Failed to insert event' });
             }
         });
+
+        app.get('/events/:id', async (req, res) => {
+            const { id } = req.params;
+            try {
+                const event = await eventsCollection.findOne({ _id: new ObjectId(id) });
+                if (!event) {
+                    return res.status(404).send({ message: 'Event not found' });
+                }
+                res.send(event);
+            } catch (error) {
+                res.status(500).send({ message: 'Error fetching event', error });
+            }
+        });
+        //POST api for bookings
+        app.post('/bookings', async (req, res) => {
+            const bookingData = req.body;
+            try {
+                const result = await bookingsCollection.insertOne(bookingData);
+                res.send(result);
+            } catch (err) {
+                res.status(500).send({ message: "Error creating booking", error: err });
+            }
+        });
+
+        // Check if the user has already booked this event
+       app.get('/bookings/check', async (req, res) => {
+  const { eventId, email } = req.query;
+
+  try {
+    const existing = await bookingsCollection.findOne({
+      event_id: eventId,   // <-- match on event_id field (string or ObjectId, depends on your data)
+      user_email: email,
+    });
+
+    if (existing) {
+      return res.send({ exists: true });
+    } else {
+      return res.send({ exists: false });
+    }
+  } catch (error) {
+    res.status(500).send({ message: "Error checking booking", error });
+  }
+});
+
 
 
 
