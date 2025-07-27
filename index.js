@@ -3,8 +3,9 @@ const cors = require('cors');
 const app = express();
 const port = process.env.PORT || 3000;
 const { MongoClient, ServerApiVersion } = require('mongodb');
-require('dotenv').config();
 const { ObjectId } = require('mongodb');
+require('dotenv').config();
+
 
 // Middleware
 app.use(cors());
@@ -28,6 +29,8 @@ async function run() {
         const usersCollection = db.collection("users");
         const eventsCollection = db.collection("events");
         const bookingsCollection = db.collection("bookings");
+
+
 
         //GET API for events data
         app.get('/events', async (req, res) => {
@@ -54,6 +57,8 @@ async function run() {
             }
         });
 
+
+
         app.get('/events/:id', async (req, res) => {
             const { id } = req.params;
             try {
@@ -66,6 +71,10 @@ async function run() {
                 res.status(500).send({ message: 'Error fetching event', error });
             }
         });
+
+
+
+
         //POST api for bookings
         app.post('/bookings', async (req, res) => {
             const bookingData = req.body;
@@ -77,25 +86,55 @@ async function run() {
             }
         });
 
+        //GET api for my bookings
+        app.get('/bookings', async (req, res) => {
+            const email = req.query.email;
+            if (!email) return res.status(400).send({ message: 'Email required' });
+
+            const bookings = await bookingsCollection.find({ user_email: email }).toArray();
+            res.send(bookings);
+        });
+
+
+
+
         // Check if the user has already booked this event
-       app.get('/bookings/check', async (req, res) => {
-  const { eventId, email } = req.query;
+        app.get('/bookings/check', async (req, res) => {
+            const { eventId, email } = req.query;
 
-  try {
-    const existing = await bookingsCollection.findOne({
-      event_id: eventId,   // <-- match on event_id field (string or ObjectId, depends on your data)
-      user_email: email,
-    });
+            try {
+                const existing = await bookingsCollection.findOne({
+                    event_id: eventId,
+                    user_email: email,
+                });
 
-    if (existing) {
-      return res.send({ exists: true });
-    } else {
-      return res.send({ exists: false });
-    }
-  } catch (error) {
-    res.status(500).send({ message: "Error checking booking", error });
-  }
-});
+                if (existing) {
+                    return res.send({ exists: true });
+                } else {
+                    return res.send({ exists: false });
+                }
+            } catch (error) {
+                res.status(500).send({ message: "Error checking booking", error });
+            }
+        });
+        app.delete('/bookings/:id', async (req, res) => {
+            const id = req.params.id;
+            try {
+                const query = { _id: id };
+                const result = await bookingsCollection.deleteOne(query);
+
+                if (result.deletedCount === 1) {
+                    res.send({ success: true, message: 'Booking deleted' });
+                } else {
+                    res.status(404).send({ success: false, message: 'Booking not found' });
+                }
+            } catch (err) {
+                console.error('Error deleting booking:', err);
+                res.status(500).send({ success: false, message: 'Internal Server Error', error: err.message });
+            }
+        });
+
+
 
 
 
