@@ -35,18 +35,22 @@ async function run() {
         //GET API for events data
         app.get('/events', async (req, res) => {
             try {
-                const events = await eventsCollection.find().toArray();
+                const creatorEmail = req.query.creator_email;
+                let query = {};
+
+                if (creatorEmail) {
+                    query.creator_email = creatorEmail;
+                }
+
+                const events = await eventsCollection.find(query).toArray();
                 res.send(events);
             } catch (error) {
                 res.status(500).send({ error: 'Failed to fetch events' });
-
             }
-
-
         });
 
 
-        // Add POST /events route here:
+        // Add POST /events route here:::
         app.post('/events', async (req, res) => {
             const event = req.body;
             try {
@@ -59,18 +63,73 @@ async function run() {
 
 
 
+        // app.get('/events/:id', async (req, res) => {
+        //     const { id } = req.params;
+        //     try {
+        //         const event = await eventsCollection.findOne({ _id: new ObjectId(id) });
+        //         if (!event) {
+        //             return res.status(404).send({ message: 'Event not found' });
+        //         }
+        //         res.send(event);
+        //     } catch (error) {
+        //         res.status(500).send({ message: 'Error fetching event', error });
+        //     }
+        // });
+
+        // GET one event by id
         app.get('/events/:id', async (req, res) => {
-            const { id } = req.params;
+            const id = req.params.id;
             try {
                 const event = await eventsCollection.findOne({ _id: new ObjectId(id) });
-                if (!event) {
-                    return res.status(404).send({ message: 'Event not found' });
-                }
-                res.send(event);
-            } catch (error) {
-                res.status(500).send({ message: 'Error fetching event', error });
+                if (event) res.send(event);
+                else res.status(404).send({ message: 'Not found' });
+            } catch {
+                res.status(500).send({ message: 'Server error' });
             }
         });
+
+        app.put('/events/:id', async (req, res) => {
+            const id = req.params.id;
+            const updatedData = req.body;
+
+            try {
+                const result = await eventsCollection.updateOne(
+                    { _id: new ObjectId(id) }, // ✅ Ensure ObjectId is used here
+                    { $set: updatedData }
+                );
+
+                if (result.modifiedCount > 0) {
+                    res.send({ success: true, message: 'Event updated successfully' });
+                } else {
+                    res.status(404).send({ success: false, message: 'Event not found or no changes made' });
+                }
+            } catch (error) {
+                console.error('Error updating event:', error);
+                res.status(500).send({ success: false, message: 'Internal Server Error', error });
+            }
+        });
+
+        // Route to delete an event
+        app.delete('/events/:id', async (req, res) => {
+            const id = req.params.id;
+
+            try {
+                const result = await eventsCollection.deleteOne({ _id: new ObjectId(id) });
+
+                if (result.deletedCount === 1) {
+                    res.send({ success: true, message: 'Event deleted successfully' });
+                } else {
+                    res.status(404).send({ success: false, message: 'Event not found' });
+                }
+            } catch (err) {
+                console.error('Error deleting event:', err);
+                res.status(500).send({ success: false, message: 'Internal Server Error' });
+            }
+        });
+
+
+
+
 
 
 
@@ -134,71 +193,29 @@ async function run() {
             }
         });
 
-
-        // GET one event by id
-        app.get('/events/:id', async (req, res) => {
-            const id = req.params.id;
-            try {
-                const event = await eventsCollection.findOne({ _id: new ObjectId(id) });
-                if (event) res.send(event);
-                else res.status(404).send({ message: 'Not found' });
-            } catch {
-                res.status(500).send({ message: 'Server error' });
-            }
-        });
-
-       app.put('/events/:id', async (req, res) => {
-    const id = req.params.id;
-    const updatedData = req.body;
-
-    try {
-        const result = await eventsCollection.updateOne(
-            { _id: new ObjectId(id) },
-            { $set: updatedData }
-        );
-
-        if (result.modifiedCount > 0) {
-            res.send({ success: true, message: 'Event updated successfully' });
-        } else {
-            res.status(404).send({ success: false, message: 'Event not found or no changes made' });
-        }
-    } catch (error) {
-        console.error('Error updating event:', error);
-        res.status(500).send({ success: false, message: 'Internal Server Error', error });
-    }
-});
-
-
-
-
-
-
-
-
-
-        // USERS POST Route
+      // USERS POST Route
         app.post('/users', async (req, res) => {
             const user = req.body;
-            console.log("Received user:", user); // debug
+            console.log("Received user:", user);
 
             const query = { email: user.email };
             const existingUser = await usersCollection.findOne(query);
 
             if (existingUser) {
-                console.log("User already exists:", existingUser); // debug
+                console.log("User already exists:", existingUser);
                 return res.send({ message: 'User already exists' });
             }
 
             const result = await usersCollection.insertOne(user);
-            console.log("Inserted user:", result); // debug
+            console.log("Inserted user:", result);
             res.send(result);
         });
 
 
 
 
-        await client.db("admin").command({ ping: 1 });
-        console.log(" pinged successfully to connect MongoDB!");
+        // await client.db("admin").command({ ping: 1 });
+        // console.log(" pinged successfully to connect MongoDB!");
     } catch (err) {
         console.error("Error connecting to MongoDB:", err);
     }
